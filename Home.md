@@ -20,3 +20,5 @@ bin/kone -b bin/hello.bin
 | [[Examples]] | the programs in `examples/` |
 | [[BASIC]] | the BASIC interpreter in `examples/basic.kasm` |
 | [[Building]] | make targets, prerequisites, running `kone` and `kasm` |
+
+The source is at [PatrickH1999/kone](https://github.com/PatrickH1999/kone). The hardware side is documented there, beside its generators: [`logisim/README.md`](https://github.com/PatrickH1999/kone/blob/release/logisim/README.md) for the circuits, [`kicad/README.md`](https://github.com/PatrickH1999/kone/blob/release/kicad/README.md) for the boards.

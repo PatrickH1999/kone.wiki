@@ -135,7 +135,7 @@ An interactive 32 bit signed integer calculator, range -2147483648 to 2147483647
 - A leading `-` is always the operator, never a sign; a negative accumulator is entered as `0`, then `-5`.
 - Division by zero prints `ERR` and keeps the accumulator.
 - Backspace walks back through the number and then the operator.
-- A result stays on screen until the next key.
+- A result stays on screen until the next key, which opens the line under it, or clears the display once the four rows no longer hold a line and its result.
 
 ```bash
 bin/kone -b bin/calculator_int32.bin
@@ -171,7 +171,8 @@ The same calculator on IEEE 754 single precision values, magnitude about 1.2e-38
 
 - Numbers may carry a decimal point and an exponent (`1.5e-7`) and a leading `-`.
 - A line starting with a digit or `.` replaces the accumulator.
-- Division by zero would give an infinity, which klib does not carry through its arithmetic, so it prints `ERR`.
+- Division by zero would give an infinity, which klib does not carry through its arithmetic, so it prints `ERR` and keeps the accumulator.
+- Backspace walks back through the number and then the operator.
 
 ```bash
 bin/kone -b bin/calculator_float32.bin

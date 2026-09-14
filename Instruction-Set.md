@@ -84,7 +84,7 @@ kasm has no expressions, so `256-k` has to be written out as its value: `LDI 246
 
 ## Free opcode slots
 
-Opcodes not listed above terminate the VM (`Error: invalid opcode N`) and are free for new instructions:
+An opcode not listed above terminates the VM (`Error: invalid opcode N`) and is free for a new instruction. The register class is the exception: its low nibble is masked off, so `0x81`-`0x8F` run as `LDR`, `0x91`-`0x9F` as `STR`, and so on, and only `0xA0`-`0xBF` terminate.
 
 | Class | Pattern | Used | Free |
 | --- | --- | --- | --- |

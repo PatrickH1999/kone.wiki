@@ -24,7 +24,7 @@
 | `make test` | run `test-kone`, `test-kasm` and `test-klib` one after the other; a failing group does not stop the others |
 | `make test-kone` | C unit tests of the VM (`tests/test_<module>.c`) |
 | `make test-kasm` | C unit test of the assembler (`tests/kasm/test_kasm.c`) |
-| `make test-klib` | the klib tests: one kasm program per routine, run on the VM |
+| `make test-klib` | the klib tests: kasm programs in `tests/klib/`, run on the VM |
 | `make debug` | `clean`, then build with `-g -O0 -DDEBUG` |
 | `make clean` | delete `bin/`, `obj/`, the generated Logisim circuits **and the installed `$(PREFIX)/bin/kone` and `kasm`** |
 | `make format` | `clang-format` over the C sources, `ruff format` (or `black`) over the Python |
@@ -76,7 +76,7 @@ bin/kone -b bin/hello.bin
 | `-b FILE`, `--bootfile FILE` | required | binary loaded into memory before execution starts |
 | `-t USEC`, `--clockspeed USEC` | `0` | microseconds to sleep per clock cycle (one fetched byte); `0` runs flat out. `-t 100000` is useful for watching a program step through |
 | `-v [0-3]`, `--verbose [0-3]` | `0` | verbosity, cumulative (below) |
-| `-l`, `--log` | off | write the state at every clock cycle instead of redrawing the interactive display |
+| `-l`, `--log` | off | write the state after every instruction instead of redrawing the interactive display |
 | `-h`, `--help` | - | print help and exit |
 
 | Level | Output |
@@ -115,8 +115,11 @@ A program placed in `examples/` is also picked up by `make`. Syntax reference: [
 
 `make test` runs the three groups and prints a `[ PASS ]` / `[ FAIL ]` summary per group.
 
+A C test is `tests/test_<module>.c` and is picked up by the wildcard; the assembler's own group is `tests/kasm/test_kasm.c`.
+
 A klib test is a kasm program in `tests/klib/` that prints one `PASS:<case>` or `FAIL:<case>` row per case, then a summary row, `ALL PASS` or `<n> FAILED`, and halts in a loop. The harness runs it on the VM and waits up to 20 s for the summary.
 - An optional `test_<name>.in` is piped in as keystrokes.
-- An optional `test_<name>.expect` lists display rows that must appear exactly in the last complete frame.
+- An optional `test_<name>.expect` lists display rows that must appear exactly in the last complete frame, which is how output that cannot be read back from inside the VM is checked. A test that uses one clears the display and prints those rows as its last three, right above the summary.
 - The summary must be the last thing printed and must not end its row: padding the last row out writes the last cell, which clears the display.
-- Case names should stay under 15 characters, or `PASS:` plus the name wraps.
+- Case names should stay under 15 characters, or `PASS:` plus the name wraps and the report shows it cut in half.
+- The case list is scraped from the frames the display emitted, so a test that prints its rows faster than the 20 Hz refresh reports only its summary row. The verdict comes from that row either way.

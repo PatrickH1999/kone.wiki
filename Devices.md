@@ -94,7 +94,7 @@ There is no newline and no clear command:
 
 Only chars 32-126 are rendered. Any other value (including 0 for a cleared cell) occupies its cell but renders blank.
 
-The terminal output switches to the alternate screen and hides the cursor. Every frame starts with `\033[3J\033[H\033[2J`, followed by the four rows and, depending on `-v`, the CPU state (see [[Building]]).
+The terminal output switches to the alternate screen and hides the cursor, unless `-l` is given. Every frame then starts with `\033[3J\033[H\033[2J`, followed by the four rows and, depending on `-v`, the CPU state (see [[Building]]).
 
 ### Using the display from klib
 

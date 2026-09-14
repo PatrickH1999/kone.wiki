@@ -17,7 +17,7 @@ bin/kasm -i examples/hello.kasm -o bin/hello.bin
 - A flat binary, no header, starting at address `0x0000`. Execution starts at the first byte, so a program begins with `JMP main` when anything (includes, subroutines) comes before its entry point.
 - Instruction sizes: 1 byte (no operand), 2 bytes (register, immediate), 3 bytes (memory; address little endian).
 - The program may not exceed 65536 bytes.
-- Any error aborts with `kasm: <file>:<line>: error: <message>` and exit status 1; no output file is written.
+- Any error aborts with exit status 1 and writes no output file. An error in a source line is reported as `kasm: <file>:<line>: error: <message>`; a file that cannot be opened, a circular include and too deep nesting as `kasm: error: <message>`.
 
 ## Line format
 
@@ -90,7 +90,7 @@ The assembler is deliberately minimal.
 
 ## Example program
 
-Prints `0123456789` and stops. Saved as `examples/digits.kasm`, `make` builds it into `bin/digits.bin`.
+Prints `0123456789` and stops. It is not in the repository; save it as `examples/digits.kasm` and `make` builds it into `bin/digits.bin`.
 
 ```
     JMP main                // address 0 is the entry point

@@ -219,7 +219,7 @@ Dividing by zero yields a signed infinity, `0 / 0` included. Signs are XORed, ex
 | `disp_bs` | `io/disp.kasm` | clobbers `R13` | erase the char before the cursor; nothing at column 0 |
 | `disp_nl` | `io/disp.kasm` | clobbers `R13` | end the row by padding it with spaces |
 | `disp_cls` | `io/disp.kasm` | clobbers `R13` | clear the display by padding up to its last cell |
-| `float32_read` | `io/float32_read.kasm` | out `R0`-`R3`, terminator `R14`; clobbers `R0`-`R15` | read `[-] digits [. digits] [(e\|E) [+\|-] digits]`, backspace undoes any char |
+| `float32_read` | `io/float32_read.kasm` | out `R0`-`R3`, terminator `R14`; clobbers `R0`-`R15` | read `[-] digits [. digits] [(e\|E) [+\|-] digits]`, `,` dropped as a thousands separator, backspace undoes any char |
 | `float32_write` / `float32_puts` | `io/float32_write.kasm` | in `R0`-`R3`; clobbers `R0`-`R15` | print six significant digits in `%g` layout, with / without `=` and newline |
 | `int32_cmp` | `math/int32_cmp.kasm` | out `A` = 0 (A = B), 1 (A < B), 2 (A > B); clobbers `R8`-`R13` | signed compare |
 | `float32_cmp` | `math/float32_cmp.kasm` | out `A` = 0, 1, 2; clobbers `R8`-`R12` | compare bit patterns; +0 = -0 |
