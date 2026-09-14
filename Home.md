@@ -1,12 +1,22 @@
 # Kone
 
-Kone ('device' in Finnish) is a custom 8-bit CPU built from 74xx logic chips, 
-with a virtual machine and assembler written in C.
+Kone ('kone' means 'device' or 'gadget' in Finnish) is a computer designed to be built from simple logic chips (e.g., the 74xx series), with no IC that resembles a full-blown CPU. The repository provides `kone`, a virtual machine written in C that implements the 8 bit __kone__ CPU architecture; `kasm`, a two-pass assembler for it; `klib`, a standard library written in kasm (display and keyboard I/O, 32 bit integer and IEEE 754 single precision arithmetic, memory and string routines); a set of example programs, among them a BASIC interpreter; and generators for the same machine as Logisim circuits and KiCad boards.
+
+Quick start:
+```bash
+make
+bin/kone -b bin/hello.bin
+```
 
 ## Pages
 
-- [[Architecture]] — register file, ISA, instruction encoding
-- [[Assembler]] — kasm syntax, directives, limitations  
-- [[klib]] — standard library reference
-- [[Examples]] — example programs walkthrough
-- [[Building]] — how to build and run
+| Page | Contents |
+| --- | --- |
+| [[Architecture]] | data bus, RAM, the 32 registers, ALU, stack, program counter, memory map |
+| [[Instruction-Set]] | every instruction with its opcode, operand decoding, free opcode slots |
+| [[Assembler]] | kasm syntax, literals, labels, `.include`, known limitations |
+| [[Devices]] | keyboard and display protocol |
+| [[klib]] | standard library: calling convention and routine reference |
+| [[Examples]] | the programs in `examples/` |
+| [[BASIC]] | the BASIC interpreter in `examples/basic.kasm` |
+| [[Building]] | make targets, prerequisites, running `kone` and `kasm` |
