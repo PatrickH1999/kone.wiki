@@ -1,0 +1,151 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 748" width="900" height="748" role="img" aria-label="Schematic of the kone machine: a register file and ALU inside the CPU, 64 KiB of memory below it, and the keyboard and display processes above it reaching the CPU through registers R16 to R19.">
+  <title>kone machine schematic</title>
+  <desc>The CPU holds one 32 x 8 bit register file and an ALU whose left input is I, a copy of the accumulator A. Memory is reached over a 16 bit address path and an 8 bit data path. The keyboard and display are separate processes that use R16 to R19 as their handshake.</desc>
+
+  <style>
+    svg {
+      --bg: #ffffff;
+      --panel: #ffffff;
+      --surface: #f6f8fa;
+      --stroke: #d0d7de;
+      --stroke-strong: #8c959f;
+      --fg: #1f2328;
+      --muted: #59636e;
+      --wire: #6e7781;
+      --accent: #0969da;
+    }
+    @media (prefers-color-scheme: dark) {
+      svg {
+        --bg: #0d1117;
+        --panel: #0d1117;
+        --surface: #161b22;
+        --stroke: #30363d;
+        --stroke-strong: #6e7681;
+        --fg: #e6edf3;
+        --muted: #9198a1;
+        --wire: #8b949e;
+        --accent: #4493f8;
+      }
+    }
+    .bg     { fill: var(--bg); }
+    .panel  { fill: var(--panel); stroke: var(--stroke-strong); }
+    .box    { fill: var(--surface); stroke: var(--stroke); }
+    .sep    { stroke: var(--stroke); }
+    .wire   { stroke: var(--wire); fill: none; }
+    .wire.accent { stroke: var(--accent); }
+    .head   { fill: var(--wire); }
+    .head.accent { fill: var(--accent); }
+    .title  { fill: var(--fg); }
+    .mono   { fill: var(--fg); }
+    .lbl    { fill: var(--muted); }
+    .lbl.accent { fill: var(--accent); }
+  </style>
+
+  <defs>
+    <marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0,0 L8,4 L0,8 z" class="head" fill="#6e7781"/>
+    </marker>
+    <marker id="aa" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0,0 L8,4 L0,8 z" class="head accent" fill="#0969da"/>
+    </marker>
+  </defs>
+
+  <rect class="bg" x="0" y="0" width="900" height="748" fill="#ffffff"/>
+
+  <g font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
+
+  <!-- keyboard -->
+  <rect class="box" x="60" y="24" width="300" height="88" rx="6" fill="#f6f8fa" stroke="#d0d7de"/>
+  <text class="title" x="76" y="52" font-size="14" font-weight="600" fill="#1f2328">keyboard</text>
+  <text class="mono" x="76" y="76" font-size="12" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" fill="#1f2328">stdin, 1 byte per poll</text>
+  <text class="mono" x="76" y="96" font-size="12" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" fill="#1f2328">20 Hz</text>
+
+  <!-- display -->
+  <rect class="box" x="520" y="24" width="320" height="88" rx="6" fill="#f6f8fa" stroke="#d0d7de"/>
+  <text class="title" x="536" y="52" font-size="14" font-weight="600" fill="#1f2328">display</text>
+  <text class="mono" x="536" y="76" font-size="12" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" fill="#1f2328">20 x 4 chars</text>
+  <text class="mono" x="536" y="96" font-size="12" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" fill="#1f2328">poll 2000 Hz, draw 20 Hz</text>
+
+  <!-- device wires -->
+  <line class="wire" x1="120" y1="112" x2="120" y2="164" stroke="#6e7781" stroke-width="1.5" marker-end="url(#a)"/>
+  <text class="lbl" x="132" y="134" font-size="11" fill="#59636e">R17 char</text>
+  <text class="lbl" x="132" y="150" font-size="11" fill="#59636e">R16 set = 1</text>
+  <line class="wire" x1="600" y1="166" x2="600" y2="114" stroke="#6e7781" stroke-width="1.5" marker-end="url(#a)"/>
+  <text class="lbl" x="612" y="134" font-size="11" fill="#59636e">R19 char</text>
+  <text class="lbl" x="612" y="150" font-size="11" fill="#59636e">R18 set = 1, cleared by the display</text>
+
+  <!-- CPU -->
+  <rect class="panel" x="24" y="168" width="852" height="400" rx="8" fill="#ffffff" stroke="#8c959f"/>
+  <text class="title" x="40" y="194" font-size="14" font-weight="600" fill="#1f2328">CPU</text>
+
+  <!-- register file -->
+  <rect class="box" x="48" y="208" width="376" height="212" rx="6" fill="#f6f8fa" stroke="#d0d7de"/>
+  <text class="title" x="62" y="232" font-size="13" font-weight="600" fill="#1f2328">register file</text>
+  <text class="lbl" x="410" y="232" font-size="11" text-anchor="end" fill="#59636e">32 x 8 bit</text>
+  <line class="sep" x1="48" y1="244" x2="424" y2="244" stroke="#d0d7de"/>
+  <g class="mono" font-size="12" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" fill="#1f2328">
+    <text x="62" y="264">R0-R15</text>   <text x="166" y="264">general purpose</text>
+    <text x="62" y="281">R16-R19</text>  <text x="166" y="281">device registers</text>
+    <text x="62" y="298">R20-R21</text>  <text x="166" y="298">unused</text>
+    <text x="62" y="315">R22-R23</text>  <text x="126" y="315">SP</text> <text x="166" y="315">stack pointer</text>
+    <text x="62" y="332">R24</text>      <text x="126" y="332">I</text>  <text x="166" y="332">ALU left input</text>
+    <text x="62" y="349">R25</text>      <text x="126" y="349">A</text>  <text x="166" y="349">accumulator</text>
+    <text x="62" y="366">R26</text>      <text x="126" y="366">F</text>  <text x="166" y="366">F0 = carry</text>
+    <text x="62" y="383">R27-R29</text>  <text x="126" y="383">IR</text> <text x="166" y="383">instruction register</text>
+    <text x="62" y="400">R30-R31</text>  <text x="126" y="400">PC</text> <text x="166" y="400">program counter</text>
+  </g>
+
+  <!-- control -->
+  <rect class="box" x="534" y="208" width="318" height="212" rx="6" fill="#f6f8fa" stroke="#d0d7de"/>
+  <text class="title" x="548" y="232" font-size="13" font-weight="600" fill="#1f2328">control</text>
+  <line class="sep" x1="534" y1="244" x2="852" y2="244" stroke="#d0d7de"/>
+  <g class="mono" font-size="12" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" fill="#1f2328">
+    <text x="548" y="264">fetch</text>
+    <text x="562" y="281">IR[0] = M[PC], PC + 1</text>
+    <text x="562" y="298">IR[1], IR[2] if the opcode</text>
+    <text x="562" y="315">flags ask for them</text>
+    <text x="548" y="340">decode</text>
+    <text x="562" y="357">IR[0] -&gt; operation</text>
+    <text x="548" y="382">execute</text>
+    <text x="562" y="399">one ALU operation</text>
+  </g>
+
+  <!-- register file <-> control -->
+  <line class="wire" x1="424" y1="300" x2="530" y2="300" stroke="#6e7781" stroke-width="1.5" marker-end="url(#a)"/>
+  <text class="lbl" x="478" y="292" font-size="10.5" text-anchor="middle" fill="#59636e">IR[0] IR[1] IR[2]</text>
+  <line class="wire" x1="534" y1="330" x2="428" y2="330" stroke="#6e7781" stroke-width="1.5" marker-end="url(#a)"/>
+  <text class="lbl" x="478" y="346" font-size="10.5" text-anchor="middle" fill="#59636e">reads and writes</text>
+
+  <!-- register file <-> ALU -->
+  <line class="wire accent" x1="100" y1="420" x2="100" y2="456" stroke="#0969da" stroke-width="1.5" marker-end="url(#aa)"/>
+  <text class="lbl accent" x="110" y="444" font-size="10.5" fill="#0969da">I (a copy of A)</text>
+  <line class="wire accent" x1="228" y1="420" x2="228" y2="456" stroke="#0969da" stroke-width="1.5" marker-end="url(#aa)"/>
+  <text class="lbl accent" x="238" y="444" font-size="10.5" fill="#0969da">R[n]</text>
+  <line class="wire accent" x1="340" y1="460" x2="340" y2="424" stroke="#0969da" stroke-width="1.5" marker-end="url(#aa)"/>
+  <text class="lbl accent" x="350" y="444" font-size="10.5" fill="#0969da">A, and F0 on ADD</text>
+
+  <!-- ALU -->
+  <rect class="box" x="48" y="460" width="376" height="76" rx="6" fill="#f6f8fa" stroke="#d0d7de"/>
+  <text class="title" x="62" y="502" font-size="13" font-weight="600" fill="#1f2328">ALU</text>
+  <g class="mono" font-size="12" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" fill="#1f2328">
+    <text x="120" y="492">NOT BSL BSR BRL BRR</text>
+    <text x="120" y="512">ORR AND XOR ADD</text>
+  </g>
+
+  <!-- memory wires -->
+  <line class="wire" x1="120" y1="568" x2="120" y2="656" stroke="#6e7781" stroke-width="1.5" marker-end="url(#a)"/>
+  <text class="lbl" x="132" y="598" font-size="11" fill="#59636e">address 16 bit</text>
+  <text class="lbl" x="132" y="614" font-size="11" fill="#59636e">PC, SP, IR[1] IR[2]</text>
+  <line class="wire" x1="430" y1="660" x2="430" y2="572" stroke="#6e7781" stroke-width="1.5" marker-end="url(#a)"/>
+  <text class="lbl" x="442" y="598" font-size="11" fill="#59636e">read 8 bit</text>
+  <text class="lbl" x="442" y="614" font-size="11" fill="#59636e">IR, A, PC</text>
+  <line class="wire" x1="720" y1="568" x2="720" y2="656" stroke="#6e7781" stroke-width="1.5" marker-end="url(#a)"/>
+  <text class="lbl" x="732" y="598" font-size="11" fill="#59636e">write 8 bit</text>
+  <text class="lbl" x="732" y="614" font-size="11" fill="#59636e">A, PC</text>
+
+  <!-- memory -->
+  <rect class="box" x="24" y="660" width="852" height="64" rx="6" fill="#f6f8fa" stroke="#d0d7de"/>
+  <text class="title" x="48" y="698" font-size="14" font-weight="600" fill="#1f2328">memory</text>
+  <text class="mono" x="140" y="698" font-size="12" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" fill="#1f2328">64 KiB x 8 bit      M[0x0000] - M[0xFFFF]</text>
+  </g>
+</svg>
