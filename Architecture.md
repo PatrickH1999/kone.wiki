@@ -14,6 +14,58 @@ The __kone__ CPU is an 8 bit accumulator machine with a 16 bit address space. Ev
 | Instruction length | 1, 2 or 3 bytes |
 | Byte order of addresses | little endian (low byte first) |
 
+## Schematic
+
+```
+  +----------------------------+            +--------------------------------+
+  | keyboard                   |            | display                        |
+  +----------------------------+            +--------------------------------+
+  | stdin, 1 byte per poll     |            | 20 x 4 chars                   |
+  | 20 Hz                      |            | poll 2000 Hz, draw 20 Hz       |
+  +----------------------------+            +--------------------------------+
+       | R17 char                                ^ R19 char
+       | R16 set = 1                             | R18 set = 1, cleared to 0
+       v                                         |
++------+-----------------------------------------+-----------------------------+
+| CPU                                                                          |
+|                                                                              |
+|  +--------------------------------------+  +------------------------------+  |
+|  | register file             32 x 8 bit |  | control                      |  |
+|  +--------------------------------------+  +------------------------------+  |
+|  | R0 -R15  general purpose             |  | fetch                        |  |
+|  | R16-R19  device registers            |  |   IR[0] = M[PC], PC + 1      |  |
+|  | R20-R21  unused                      |  |   IR[1], IR[2] if the        |  |
+|  | R22-R23  SP    stack pointer         |  |   opcode flags ask for them  |  |
+|  | R24      I     ALU left input        |  | decode                       |  |
+|  | R25      A     accumulator           |  |   IR[0] -> operation         |  |
+|  | R26      F     F0 = carry            |  | execute                      |  |
+|  | R27-R29  IR    instruction register  |  |   one ALU operation          |  |
+|  | R30-R31  PC    program counter       |  +------------------------------+  |
+|  +--------------------------------------+                                    |
+|      | I (a copy of A)  | R[n]        ^                                      |
+|      v                  v             | A, and F0 on ADD                     |
+|  +---+------------------+-------------+-+                                    |
+|  | ALU    NOT BSL BSR BRL BRR           |                                    |
+|  |        ORR AND XOR ADD               |                                    |
+|  +--------------------------------------+                                    |
+|                                                                              |
++------+--------------------------+-----------------------+--------------------+
+       |                          ^                       |
+       | address 16 bit           | read 8 bit            | write 8 bit
+       | PC, SP, IR[1] IR[2]      | IR, A, PC             | A, PC
+       v                          |                       v
++------------------------------------------------------------------------------+
+|  memory        64 KiB x 8 bit        M[0x0000] - M[0xFFFF]                   |
++------------------------------------------------------------------------------+
+```
+
+The blocks above are the whole machine: one register file, one ALU, memory, and the two devices that reach the CPU through four of its registers.
+
+- Every register the ISA names is an ordinary register file entry, so `PC`, `SP`, `IR`, `I`, `A` and `F` are addressed by the same 5 bit index as `R0`-`R15`.
+- The left input of an ALU operation is always `I`, a copy of `A` taken before the operation. The two-operand ones (`ORR`, `AND`, `XOR`, `ADD`) take their right input from the register named by `IR[1]`. The result goes to `A`, and only `ADD` writes the carry `F0`.
+- Memory carries the fetch (`M[PC]` into `IR`), the stack (`M[SP]` for `PSH`, `POP`, `CLL`, `RET`) and the address operand instructions (`LDM`, `STM`, the jumps and `CLL`). Addresses are little endian, low byte first.
+- `R16`-`R19` are the device registers. The keyboard writes `R17` and sets `R16`; the program writes `R19` and sets `R18`, and the display clears `R18` once it has taken the char. See [[Devices]].
+
 ## Register file
 
 All 32 registers live in one register file and are addressed by a 5 bit index. The architectural registers are ordinary registers: `LDR` and `STR` reach every one of them, so `LDR 26` reads the flags and `LDR 25` reads the accumulator.
