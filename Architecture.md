@@ -16,9 +16,9 @@ The __kone__ CPU is an 8 bit accumulator machine with a 16 bit address space. Ev
 
 ## Schematic
 
-![The kone machine: the CPU with its register file and ALU, memory below it, and the keyboard and display processes above it](architecture-schematic.svg)
+![The kone VM: a keyboard process and a display process around the cpu process, which holds the register file, the ALU and the fetch and decode loop over 64 KiB of memory](architecture-schematic.svg)
 
-The figure above is the whole machine: one register file, one ALU, memory, and the two devices that reach the CPU through four of its registers.
+The figure above is the machine as the VM runs it: three processes over one shared CPU struct, with the two devices reaching the CPU through four of its registers. The same architecture in 74xx logic is at the end of this page.
 
 - Every register the ISA names is an ordinary register file entry, so `PC`, `SP`, `IR`, `I`, `A` and `F` are addressed by the same 5 bit index as `R0`-`R15`.
 - The left input of an ALU operation is always `I`, a copy of `A` taken before the operation. The two-operand ones (`ORR`, `AND`, `XOR`, `ADD`) take their right input from the register named by `IR[1]`. The result goes to `A`, and only `ADD` writes the carry `F0`.
@@ -115,3 +115,20 @@ In the Logisim circuit (`logisim/`) memory is ROM below `0x8000` and RAM above i
 | keyboard | reads one byte from stdin at 20 Hz |
 
 The `R18` handshake is the only synchronization between them. See [[Devices]].
+
+## Hardware block diagram
+
+`logisim/` and `kicad/` build the same architecture out of 74xx chips: the diagram below is that machine, the six subcircuits of `logisim/kone.circ`, which are also the six boards of the stack. It is microcoded, so the instruction set is a microprogram rather than wired logic, and every register in the table above is an entry of the one register file.
+
+![The kone CPU in 74xx logic: sequencer and memory above the internal data bus, register file, io and datapath below it, the ALU under the datapath, and the Arduino bridge behind the backplane edge](architecture.svg)
+
+Thick gray arrows are data, 8 bit unless marked; thin black arrows are control.
+
+- The band across the middle is the internal data bus, and it is a mux output rather than a tri-state bus: the datapath picks the register file (or `io`), memory, the ALU or the microcode's literal, and what it picks is the bus.
+- The sequencer is a microprogram counter, seven 256 byte control ROMs and two that turn an opcode into a microcode address: `dispA` says whether operand bytes follow, `dispB` where the instruction executes. A microstep reads at most one register and writes at most one, because the register file has a single address port, so a register to register move takes two of them.
+- `T`, `T2`, `AL` and `CY` are latches the ISA does not name. `T` is the ALU's left operand, `T2` the second one, `AL` the register index taken out of `IR[1]`, and `CY` the carry the ALU produced, which the `ADD` microcode merges into `F0`.
+- Memory is 32K of EEPROM below `0x8000` and 32K of SRAM above it, so a write below `0x8000` is dropped. That is the one place the circuits are not the VM, which treats all 64 KiB as RAM.
+- `R16`-`R19` live in `io` rather than in the register file: for those four addresses `io` answers the read instead. Their nine lines out and nine lines in cross the backplane to an Arduino Mega bridge, which drives a 20x4 HD44780 display and a USB keyboard; the protocol is on [[Devices]].
+- `CLK` comes from a 1 MHz can oscillator, or from a header for single stepping, and `NRES` from a power-on RC. While `NRES` is low the microprogram counter is held at address 0, the `BOOT` step that sets the stack pointer and falls into the fetch.
+
+The generators are [`logisim/python/build_kone.py`](https://github.com/PatrickH1999/kone/blob/release/logisim/python/build_kone.py) and [`kone_microcode.py`](https://github.com/PatrickH1999/kone/blob/release/logisim/python/kone_microcode.py); [`logisim/README.md`](https://github.com/PatrickH1999/kone/blob/release/logisim/README.md) describes the circuits and [`kicad/README.md`](https://github.com/PatrickH1999/kone/blob/release/kicad/README.md) the boards, the bridge and its pin map.
