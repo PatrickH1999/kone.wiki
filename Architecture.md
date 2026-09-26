@@ -120,13 +120,80 @@ The `R18` handshake is the only synchronization between them. See [[Devices]].
 
 ![The kone CPU: MAR, memory and io with the keyboard and display registers above the 8 bit internal data bus; below it the T and T2/CY latches, the RSRC mux and the ALU, the sequencer, timing and control with CLK and NRES, and the register file of R0-R31 with SP, I, A, F, IR and PC, addressed through the AL latch](kone-architecture.svg)
 
-Thick gray arrows are data, 8 bit unless marked; thin black arrows are control.
+Thick gray arrows are data, 8 bit unless marked; thin black arrows are control. The labels are the net and chip names of `build_kone.py`.
 
-- The band across the middle is the internal data bus, and it is a mux output rather than a tri-state bus: the datapath picks the register file (or `io`), memory, the ALU or the microcode's literal, and what it picks is the bus.
-- The sequencer is a microprogram counter, seven 256 byte control ROMs and two that turn an opcode into a microcode address: `dispA` says whether operand bytes follow, `dispB` where the instruction executes. A microstep reads at most one register and writes at most one, because the register file has a single address port, so a register to register move takes two of them.
-- `T`, `T2`, `AL` and `CY` are latches the ISA does not name. `T` is the ALU's left operand, `T2` the second one, `AL` the register index taken out of `IR[1]`, and `CY` the carry the ALU produced, which the `ADD` microcode merges into `F0`.
-- Memory is 32K of EEPROM below `0x8000` and 32K of SRAM above it, so a write below `0x8000` is dropped. That is the one place the circuits are not the VM, which treats all 64 KiB as RAM.
-- `R16`-`R19` live in `io` rather than in the register file: for those four addresses `io` answers the read instead. Their nine lines out and nine lines in cross the backplane to the keyboard and display; the protocol is on [[Devices]].
-- `CLK` comes from a 1 MHz can oscillator, or from a header for single stepping, and `NRES` from a power-on RC. While `NRES` is low the microprogram counter is held at address 0, the `BOOT` step that sets the stack pointer and falls into the fetch.
+### Bus
+
+The band across the middle, the 8 Bit Internal Data Bus, is the output of a four way mux rather than a tri-state bus. `BSRC`, two bits of the control word, picks what drives it:
+
+| `BSRC` | Bus source |
+| --- | --- |
+| `REG` | the register file's output, or `io`'s for `R16`-`R19` |
+| `MEM` | memory, at the address in `MAR` |
+| `ALU` | the ALU result |
+| `LIT` | `LIT`, the microstep's literal byte (`LIT 8`) |
+
+Every latch, register and memory cell is loaded from the bus, at the clock edge of a microstep whose control word sets its write strobe.
+
+### ALU and its latches
+
+`T`, `T2`, `CY` and `AL` are latches the ISA does not name.
+
+- The `T latch` is the ALU's left input (`ALU left`), loaded from the bus by `TW`. The microcode still copies `A` into `I` before an operation, as the VM does, but the ALU reads `T`.
+- `T2` is loaded from the bus by `T2W` and holds the register operand of `ORR`, `AND`, `XOR` and `ADD`.
+- The `RSRC mux` picks the ALU's right input: `REG` (the register file's output), `LIT`, `CY` (the carry as the byte 0 or 1) or `T2`.
+- `AOP` is the operation, taken from the control word. Its values are the ISA's opcodes (`ADD AND ORR XOR NOT BSL BSR BRL BRR`), and `0x00` passes `T` through, which is how a register to register move goes through the ALU.
+- The `CY` latch takes the ALU's carry out `C` on `CYW`. The `ADD` microcode then clears bit 0 of `F` and ORs `CY` into it (`C → CY (→ F0)`), so only `ADD` reaches the architectural carry `F0` (see [[Instruction-Set]]). The microcode also uses `CY` on its own, to carry into the high byte when it increments `PC` or `SP`.
+
+### Register file and io
+
+`regfile 32 × 8` holds `R0`-`R31`, with `SP`, `I`, `A`, `F`, `IR` and `PC` at the indices of the [Register file](#register-file) table. It has one address port, the 5 bit register select (`ADDR 5`). `ASEL` picks what drives it: `RA`, the register index in the control word (`µcode RA`), or the `AL latch`, which `ALW` loads from the bus while `IR[1]` is on it, so `LDR`, `STR`, `ORR`, `AND`, `XOR` and `ADD` reach the register their operand names. `RW` writes the bus into the selected register. With one port a microstep reads at most one register and writes at most one, so a register to register move takes two: `T` from the source, then the ALU's pass-through into the destination.
+
+`R16`-`R19`, the device registers (keyboard: `R16` `R17`, display: `R18` `R19`, see [[Devices]]), live in `io`, which shadows the register file: for those four indices `io` answers the read and takes the `RW` write instead. Their nine lines out and nine lines in cross the backplane to the keyboard and display.
+
+### Memory
+
+`MAR (16 bit)` is the memory address register, two latches that `MLW` and `MHW` load from the bus, low byte first. Its 16 bit output (`ADDR 16`) addresses memory, which drives `MEM` onto the bus and writes the bus into the addressed cell on `MEMW`. The 64 KiB are a 32K ROM (`0x0000`-`0x7FFF`) holding the program and a 32K RAM (`0x8000`-`0xFFFF`) for data and the stack. `MEMW` is gated with address bit 15, so writes to the ROM half are dropped (see [Memory map](#memory-map)).
+
+### Sequencer
+
+`µPC` is the microprogram counter, a latch holding the address of the current microstep. Its output, `µADDR`, addresses the control ROMs, whose 256 bytes each give the microprogram 256 steps. At every clock `µPC` loads the next address, which is one of:
+
+- `NEXT`, the control word's next address: the step after this one unless the microcode names another;
+- `ALT`, the control word's alternative address, taken instead when the step's condition holds;
+- an entry point, the first microstep of an instruction, from a dispatch ROM.
+
+The condition is three bits of the control word. All but `CY`/`NCY` test the bus (`opcode · conditions`), which the step fills by reading a register:
+
+| Condition | Holds when | Used by |
+| --- | --- | --- |
+| none | never, the step goes to `NEXT` | most steps |
+| `Z` | the bus is 0 | `JA0`, reading `A` |
+| `NZ` | the bus is not 0 | `JA1` |
+| `C1` | bit 0 of the bus is 1 | `JC1`, reading `F` for `F0` |
+| `C0` | bit 0 of the bus is 0 | `JC0` |
+| `CY` | the `CY` latch is 1 | decrementing `SP`: no borrow, so the high byte stays |
+| `NCY` | the `CY` latch is 0 | unused by the microprogram |
+| `ISM` | bits 7-5 of the bus are `001`, the memory operand opcodes `0x20`-`0x3F` | the fetch, to read `IR[2]` |
+
+Dispatch A and dispatch B (`opcode → entry`) are two more 256 byte ROMs, addressed by the bus while a step reads `IR[0]`. The fetch reads the opcode into `IR[0]` and dispatches through A: an instruction without operands goes straight to its entry point, one with operands to the step that fetches `IR[1]`. That step branches on `ISM` to fetch `IR[2]`, and either way ends in dispatch B, which gives the entry point. An opcode the ISA does not define dispatches to `BAD`, a step that jumps to itself, where the VM exits with `Error: invalid opcode N`.
+
+### Control word
+
+Timing and control is the control word: seven 256 byte ROMs, all addressed by `µADDR`, one byte each per microstep.
+
+| ROM | Holds |
+| --- | --- |
+| `uLIT` | `LIT` |
+| `uAOP` | `AOP` |
+| `uNEXT` | `NEXT` |
+| `uALT` | `ALT` |
+| `uWE` | the write strobes, one bit each: `RW`, `TW`, `T2W`, `ALW`, `MLW`, `MHW`, `MEMW`, `CYW` |
+| `uSEL` | `RA` (5 bits), `ASEL`, `BSRC` (2 bits) |
+| `uMISC` | `RSRC` (2 bits), the condition (3 bits), dispatch on/off, dispatch A or B |
+
+### Clock and reset
+
+`CLK` goes to every clocked block: each latch loads on it, so one clock is one microstep. It comes from a 1 MHz can oscillator, or from a header for single stepping. `NRES` comes from a power-on RC. While `NRES` is low the next address is forced to 0, the `BOOT` step, which loads `SP` and falls into the fetch. `BOOT` loads `SP` with `0xFC3F`, not the VM's `0xFFAF` (see [Stack](#stack)); with the ROM half of memory, that is where the circuits differ from the VM.
 
 The generators are [`logisim/python/build_kone.py`](https://github.com/PatrickH1999/kone/blob/release/logisim/python/build_kone.py) and [`kone_microcode.py`](https://github.com/PatrickH1999/kone/blob/release/logisim/python/kone_microcode.py); [`logisim/README.md`](https://github.com/PatrickH1999/kone/blob/release/logisim/README.md) describes the circuits and [`kicad/README.md`](https://github.com/PatrickH1999/kone/blob/release/kicad/README.md) the boards, the bridge and its pin map.
