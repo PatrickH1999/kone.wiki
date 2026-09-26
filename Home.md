@@ -12,7 +12,7 @@ bin/kone -b bin/hello.bin
 
 | Page | Contents |
 | --- | --- |
-| [[Architecture]] | data bus, RAM, the 32 registers, ALU, stack, program counter, memory map, the machine in 74xx logic |
+| [[Architecture]] | data bus, RAM, the 32 registers, ALU, stack, program counter, memory map, the CPU block diagram |
 | [[Instruction-Set]] | every instruction with its opcode, operand decoding, free opcode slots |
 | [[Assembler]] | kasm syntax, literals, labels, `.include`, known limitations |
 | [[Devices]] | keyboard and display protocol |
