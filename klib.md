@@ -5,7 +5,7 @@
 | Class file | Contents |
 | --- | --- |
 | `klib/io.kasm` | `io/disp`, `io/int32_write`, `io/int32_read`, `io/float32_write`, `io/float32_read` |
-| `klib/math.kasm` | `math/int32.kasm` (add, sub, mul, div, cmp) and `math/float32.kasm` (add, sub, mul, div, mod, from_int32, to_int32, cmp, pow10) |
+| `klib/math.kasm` | `math/int32.kasm` (add, sub, mul, div, cmp, pow) and `math/float32.kasm` (add, sub, mul, div, mod, from_int32, to_int32, cmp, pow10, ln, exp, pow) |
 | `klib/mem.kasm` | `mem/mem_peek`, `mem/mem_poke`, `mem/mem_copy` |
 | `klib/str.kasm` | `str/str_eq` |
 
@@ -208,6 +208,7 @@ Dividing by zero yields a signed infinity, `0 / 0` included. Signs are XORed, ex
 ## Rules shared by all float32 routines
 
 - Results are truncated towards zero; there is no rounding.
+- `float32_ln`, `float32_exp` and `float32_pow` are chains of truncating steps, so they land within a few units in the last place rather than truncated once; a large exponent in `float32_pow` magnifies that (`1.1 ** 100` is about 1e-6 off).
 - An exponent below 1 is flushed to a signed zero; subnormals are not produced.
 - An operand with exponent 255 is treated as an ordinary number, so infinities and NaNs are not carried through the arithmetic.
 
@@ -222,11 +223,15 @@ Dividing by zero yields a signed infinity, `0 / 0` included. Signs are XORed, ex
 | `float32_read` | `io/float32_read.kasm` | out `R0`-`R3`, terminator `R14`; clobbers `R0`-`R15` | read `[-] digits [. digits] [(e\|E) [+\|-] digits]`, `,` dropped as a thousands separator, backspace undoes any char |
 | `float32_write` / `float32_puts` | `io/float32_write.kasm` | in `R0`-`R3`; clobbers `R0`-`R15` | print six significant digits in `%g` layout, with / without `=` and newline |
 | `int32_cmp` | `math/int32_cmp.kasm` | out `A` = 0 (A = B), 1 (A < B), 2 (A > B); clobbers `R8`-`R13` | signed compare |
+| `int32_pow` | `math/int32_pow.kasm` | A in `R0`-`R3`, B (unsigned) in `R4`-`R7`, out `R8`-`R11`; clobbers `R0`-`R7`, `R12` | `A ** B` as B rounds of `int32_mul`, wraps; `A ** 0 = 1` |
 | `float32_cmp` | `math/float32_cmp.kasm` | out `A` = 0, 1, 2; clobbers `R8`-`R12` | compare bit patterns; +0 = -0 |
 | `float32_mod` | `math/float32_mod.kasm` | clobbers `R0`-`R15` | `A - B * trunc(A / B)`, keeps the sign of A |
 | `float32_from_int32` | `math/float32_from_int32.kasm` | in `R0`-`R3`, out `R8`-`R11` | int to float, truncates beyond 24 bit |
 | `float32_to_int32` | `math/float32_to_int32.kasm` | in `R0`-`R3`, out `R8`-`R11` | float to int, truncates, saturates |
 | `float32_pow10` | `math/float32_pow10.kasm` | n (0-38) in `R0`, out `R8`-`R11` | `10 ** n` from six constants |
+| `float32_ln` | `math/float32_ln.kasm` | in `R0`-`R3`, out `R8`-`R11`; clobbers `R0`-`R15` | `ln \|A\|`; series in `u = (m - 1) / (m + 1)` after splitting off the binary exponent, so `ln 2^k` is exact |
+| `float32_exp` | `math/float32_exp.kasm` | in `R0`-`R3`, out `R8`-`R11`; clobbers `R0`-`R15` | `e^A`; `A = k ln 2 + r`, series in `r`, `2^k` straight into the exponent field; +inf above the range, +0 below |
+| `float32_pow` | `math/float32_pow.kasm` | A in `R0`-`R3`, B in `R4`-`R7`, out `R8`-`R11`, `A` = 1 if undefined; clobbers `R0`-`R15` | `A ** B = e^(B ln \|A\|)` for any float B, so `4 ** 0.5 = 2`; a negative A needs an integer B, `0 ** B` a non-negative one; `A ** 0 = 1.0` |
 | `mem_peek` | `mem/mem_peek.kasm` | address `R12` (low), `R13` (high); out `A` | read a byte at a computed address |
 | `mem_poke` | `mem/mem_poke.kasm` | address `R12`/`R13`, byte `R14` | write a byte at a computed address |
 | `mem_copy` | `mem/mem_copy.kasm` | source `R0`/`R1`, target `R2`/`R3`, count `R4` | copy up to 255 non-overlapping bytes |

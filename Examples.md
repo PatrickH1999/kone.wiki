@@ -15,7 +15,7 @@ bin/kone -b bin/<name>.bin
 | [`keyboard`](#keyboard) | raw keyboard polling, backspace | - |
 | [`count`](#count) | 8 bit overflow, compare by adding | `io/disp` |
 | [`calculator_int32`](#calculator_int32) | 32 bit integer I/O and arithmetic | `io/disp`, `math/int32`, `io/int32_read`, `io/int32_write` |
-| [`calculator_float32`](#calculator_float32) | single precision I/O and arithmetic | `io/disp`, `math/int32`, `math/float32`, `io/float32_read`, `io/float32_write` |
+| [`calculator_float32`](#calculator_float32) | single precision I/O, arithmetic, `^`, `ln`, `exp` | `io/disp`, `math/int32`, `math/float32`, `io/float32_read`, `io/float32_write` |
 | [`pi`](#pi) | floating point algorithm, scratch memory | `math/float32`, `io/disp`, `io/float32_write` |
 | [`basic`](#basic) | a full interpreter | `io/disp`, `math`, `io/int32_write`, `io/float32_write`, `io/float32_read`, `mem`, `str` |
 
@@ -131,7 +131,8 @@ put_place__loop:
 An interactive 32 bit signed integer calculator, range -2147483648 to 2147483647.
 
 - A line starting with a digit replaces the accumulator.
-- A line starting with `+`, `-`, `*` or `/` applies that operator and the number behind it.
+- A line starting with `+`, `-`, `*`, `/` or `^` applies that operator and the number behind it.
+- `^` is a power by repeated multiplication (`int32_pow`): `A ^ 0 = 1`, the result wraps like `*`, and a negative exponent prints `ERR`. It costs one multiplication per unit of the exponent.
 - A leading `-` is always the operator, never a sign; a negative accumulator is entered as `0`, then `-5`.
 - Division by zero prints `ERR` and keeps the accumulator.
 - Backspace walks back through the number and then the operator.
@@ -141,7 +142,7 @@ An interactive 32 bit signed integer calculator, range -2147483648 to 2147483647
 bin/kone -b bin/calculator_int32.bin
 ```
 
-Type, e.g., `1000`, then `/8`.
+Type, e.g., `1000`, then `/8`, or `2`, then `^10`.
 
 klib's `int32_div` is unsigned, so the example makes both operands positive, divides and negates the quotient if exactly one was negative. Another idiom is how a line starting with a digit is handed to `int32_read`: the example writes the key it already consumed **back into the keyboard registers**, so `int32_read` reads and echoes it as the first digit:
 
@@ -171,6 +172,8 @@ The same calculator on IEEE 754 single precision values, magnitude about 1.2e-38
 
 - Numbers may carry a decimal point and an exponent (`1.5e-7`) and a leading `-`.
 - A line starting with a digit or `.` replaces the accumulator.
+- `^` (`float32_pow`) takes any exponent, so `2 ^ 0.5` is `1.41421` and `4 ^ 2.5` is `32`. A negative base needs an integer exponent and zero a non-negative one; anything else prints `ERR`.
+- `ln(` and `exp(` at the start of a line apply `float32_ln` or `float32_exp`. With an argument, `ln(2.0)`, the result replaces the accumulator; with none, `ln()` or `ln(` and Enter, the function is applied to the accumulator. The line ends at `)` or Enter. `ln` of zero or a negative and an `exp` beyond the range print `ERR` and keep the accumulator. A backspace in the name, or a char that does not belong to it, takes the name back.
 - Division by zero would give an infinity, which klib does not carry through its arithmetic, so it prints `ERR` and keeps the accumulator.
 - Backspace walks back through the number and then the operator.
 
@@ -178,7 +181,7 @@ The same calculator on IEEE 754 single precision values, magnitude about 1.2e-38
 bin/kone -b bin/calculator_float32.bin
 ```
 
-Type, e.g., `1.5`, then `*2.0`, then `+0.25`.
+Type, e.g., `1.5`, then `*2.0`, then `+0.25`, or `ln(100)`, or `2`, then `^0.5`, then `ln()` for `=0.346574`.
 
 `float32_read` clobbers every register, so the operator and the accumulator are parked in memory above the klib scratch area:
 
@@ -186,6 +189,7 @@ Type, e.g., `1.5`, then `*2.0`, then `+0.25`.
 // Scratch memory, above the 0x8000 - 0x803F klib maps in klib/io/disp.kasm:
 //     0x8040          the operator of the line being read
 //     0x8041 - 0x8044 the accumulator
+//     0x8045          chars of a function name on the display, '(' included
 calculator_float32__operator:
     LDR 13
     STM 0x8040      // float32_read clobbers every register, so park it here
@@ -205,7 +209,7 @@ A zero divisor is detected with the sign bit masked off, so both +0 and -0 count
     ORR 5
     ORR 6
     ORR 12
-    JA0 calculator_float32__div_zero
+    JA0 calculator_float32__err
 ```
 
 ## `pi`
