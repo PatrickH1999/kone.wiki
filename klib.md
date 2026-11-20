@@ -5,7 +5,7 @@
 | Class file | Contents |
 | --- | --- |
 | `klib/io.kasm` | `io/disp`, `io/int32_write`, `io/int32_read`, `io/float32_write`, `io/float32_read` |
-| `klib/math.kasm` | `math/int32.kasm` (add, sub, mul, div, cmp, pow) and `math/float32.kasm` (add, sub, mul, div, mod, from_int32, to_int32, cmp, pow10, ln, exp, pow) |
+| `klib/math.kasm` | `math/int32.kasm` (add, sub, mul, div, cmp, pow) and `math/float32.kasm` (add, sub, mul, div, mod, from_int32, to_int32, cmp, pow10, sqrt, ln, exp, pow) |
 | `klib/mem.kasm` | `mem/mem_peek`, `mem/mem_poke`, `mem/mem_copy` |
 | `klib/str.kasm` | `str/str_eq` |
 
@@ -39,7 +39,7 @@ halt:
 | `io/float32_read.kasm` | `io/disp.kasm`, `math/int32.kasm`, `math/float32.kasm` |
 | `io/float32_write.kasm` | `io/disp.kasm`, `math/float32.kasm` |
 | `math/int32_cmp.kasm` | `math/int32_sub.kasm` |
-| `math/float32_*.kasm` | `math/float32_add.kasm` (holds `float32_unpack`/`float32_pack`); `float32_mod` needs the whole group |
+| `math/float32_*.kasm` | `math/float32_add.kasm` (holds `float32_unpack`/`float32_pack`); `float32_mod` and `float32_sqrt` need the whole group |
 | `str/str_eq.kasm` | `mem/mem_peek.kasm` |
 
 ## Calling convention
@@ -205,6 +205,31 @@ Dividing by zero yields a signed infinity, `0 / 0` included. Signs are XORed, ex
 
 **Implementation:** `int32_div` cannot be reused, since its repeated subtraction would need about 16 million rounds for a 24 bit quotient. The quotient is built one bit per round by **restoring division**: 25 rounds of subtracting the divisor from the remainder (`R0`-`R3`), adding it back if that borrowed, and shifting, with the quotient in `R8`-`R11`.
 
+## `float32_sqrt`
+
+Square root, `C = sqrt(|A|)`. File: `klib/math/float32_sqrt.kasm`.
+
+| | |
+| --- | --- |
+| in | A -> `R0`-`R3` |
+| out | C -> `R8`-`R11` |
+| clobbers | `R0`-`R15`, `0x8038`-`0x803F` |
+| needs | the whole float32 group |
+
+A zero yields `+0` and the sign of A is ignored.
+
+```
+    LDI 0x00
+    STR 0
+    STR 1
+    STR 2
+    LDI 0x40
+    STR 3           // 2.0
+    CLL float32_sqrt // R8 - R11 = 0x3FB504F3, 1.4142135
+```
+
+**Implementation:** Newton's iteration `x = (x + A/x) / 2` from `x = A/2`. After the first step the estimate falls towards the root, so the loop stops once a step no longer lowers it; unlike a fixed epsilon, this works at any magnitude.
+
 ## Rules shared by all float32 routines
 
 - Results are truncated towards zero; there is no rounding.
@@ -259,7 +284,7 @@ From `klib/io/disp.kasm`:
 | `0x8023`-`0x802C` | `float32_read` | mantissa, exponent, state, terminator |
 | `0x8030`-`0x8033` | `mem_peek` | patched `LDM` + `RET` |
 | `0x8034`-`0x8037` | `mem_poke` | patched `STM` + `RET` |
-| `0x8038`-`0x803F` | `float32_mod` | A and B |
+| `0x8038`-`0x803F` | `float32_mod`, `float32_sqrt` | A and B; A and the estimate |
 
 The klib tests keep their own state at `0x8040` and above.
 

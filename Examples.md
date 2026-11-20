@@ -14,8 +14,8 @@ bin/kone -b bin/<name>.bin
 | [`display`](#display) | raw display handshake | - |
 | [`keyboard`](#keyboard) | raw keyboard polling, backspace | - |
 | [`count`](#count) | 8 bit overflow, compare by adding | `io/disp` |
-| [`calculator_int32`](#calculator_int32) | 32 bit integer I/O and arithmetic | `io/disp`, `math/int32`, `io/int32_read`, `io/int32_write` |
-| [`calculator_float32`](#calculator_float32) | single precision I/O, arithmetic, `^`, `ln`, `exp` | `io/disp`, `math/int32`, `math/float32`, `io/float32_read`, `io/float32_write` |
+| [`calculator_int32`](#calculator_int32) | line buffer, parsing, 32 bit integer arithmetic | `io/disp`, `math/int32`, `io/int32_write`, `mem/mem_peek`, `mem/mem_poke` |
+| [`calculator_float32`](#calculator_float32) | parsing a float, single precision arithmetic, `^`, `ln`, `exp`, `sqrt` | `io/disp`, `math/int32`, `math/float32`, `io/float32_write`, `mem/mem_peek`, `mem/mem_poke` |
 | [`pi`](#pi) | floating point algorithm, scratch memory | `math/float32`, `io/disp`, `io/float32_write` |
 | [`basic`](#basic) | a full interpreter | `io/disp`, `math`, `io/int32_write`, `io/float32_write`, `io/float32_read`, `mem`, `str` |
 
@@ -130,12 +130,14 @@ put_place__loop:
 
 An interactive 32 bit signed integer calculator, range -2147483648 to 2147483647.
 
-- A line starting with a digit replaces the accumulator.
-- A line starting with `+`, `-`, `*`, `/` or `^` applies that operator and the number behind it.
-- `^` is a power by repeated multiplication (`int32_pow`): `A ^ 0 = 1`, the result wraps like `*`, and a negative exponent prints `ERR`. It costs one multiplication per unit of the exponent.
-- A leading `-` is always the operator, never a sign; a negative accumulator is entered as `0`, then `-5`.
-- Division by zero prints `ERR` and keeps the accumulator.
-- Backspace walks back through the number and then the operator.
+A line is echoed and buffered as it is typed, 18 chars at most, and parsed only once Enter ends it. Backspace takes back the last char. These are the lines it takes; anything else, `++5` or `abc` or a number with something behind it, prints `?ERR`, the way Commodore BASIC reports an error, and keeps the accumulator.
+
+- A number, `[-] digits`, replaces the accumulator.
+- `+`, `-`, `*`, `/` or `^` followed by a number applies that operator.
+- An empty line prints the accumulator again.
+- A line starting with `-` is always the operator, never a sign; a negative accumulator is entered as `0`, then `-5`, and `--5` adds 5.
+- `^` is a power by repeated multiplication (`int32_pow`): `A ^ 0 = 1`, the result wraps like `*`, and a negative exponent prints `?ERR`. It costs one multiplication per unit of the exponent.
+- Division by zero prints `?ERR`.
 - A result stays on screen until the next key, which opens the line under it, or clears the display once the four rows no longer hold a line and its result.
 
 ```bash
@@ -144,14 +146,20 @@ bin/kone -b bin/calculator_int32.bin
 
 Type, e.g., `1000`, then `/8`, or `2`, then `^10`.
 
-klib's `int32_div` is unsigned, so the example makes both operands positive, divides and negates the quotient if exactly one was negative. Another idiom is how a line starting with a digit is handed to `int32_read`: the example writes the key it already consumed **back into the keyboard registers**, so `int32_read` reads and echoes it as the first digit:
+klib's `int32_div` is unsigned, so the example makes both operands positive, divides and negates the quotient if exactly one was negative.
+
+`int32_read` reads the keyboard itself, which a line parsed after Enter rules out, so the buffer at `0x8060` is written with `mem_poke` and read back through a parse index with `mem_peek`. Every pattern is a matter of peeking at the char under the index and stepping over it; a line is complete when the peek hits the null behind it:
 
 ```
-    LDR 13          // the digit that was already read
-    STR 17          // put it back as the keyboard char
-    LDI 1
-    STR 16          // and raise the keyboard set flag again
-    CLL int32_read  // reads it as the first digit
+calculator_int32__peek:
+    LDM 0x8046      // the parse index
+    STR 12
+    LDI 0x60
+    ADD 12
+    STR 12
+    LDI 0x80
+    STR 13
+    JMP mem_peek    // its RET returns to this routine's caller
 ```
 
 It also uses a tail jump into klib. `JC1 disp_cls` / `JMP disp_nl` jump rather than call, so the `RET` of the klib routine returns to the caller of `calculator_int32__newline`:
@@ -168,34 +176,20 @@ calculator_int32__newline:
 
 ## `calculator_float32`
 
-The same calculator on IEEE 754 single precision values, magnitude about 1.2e-38 to 3.4e38, printed with six significant digits.
+The same calculator on IEEE 754 single precision values, magnitude about 1.2e-38 to 3.4e38, printed with six significant digits. It reads a line the same way and answers anything it does not take with `?ERR`.
 
-- Numbers may carry a decimal point and an exponent (`1.5e-7`) and a leading `-`.
-- A line starting with a digit or `.` replaces the accumulator.
-- `^` (`float32_pow`) takes any exponent, so `2 ^ 0.5` is `1.41421` and `4 ^ 2.5` is `32`. A negative base needs an integer exponent and zero a non-negative one; anything else prints `ERR`.
-- `ln(` and `exp(` at the start of a line apply `float32_ln` or `float32_exp`. With an argument, `ln(2.0)`, the result replaces the accumulator; with none, `ln()` or `ln(` and Enter, the function is applied to the accumulator. The line ends at `)` or Enter. `ln` of zero or a negative and an `exp` beyond the range print `ERR` and keep the accumulator. A backspace in the name, or a char that does not belong to it, takes the name back.
-- Division by zero would give an infinity, which klib does not carry through its arithmetic, so it prints `ERR` and keeps the accumulator.
-- Backspace walks back through the number and then the operator.
+- Numbers take the shape `[-] digits [ . digits ] [ (e|E) [+|-] digits ]`, with a digit on at least one side of the point: `1.5e-7`, `.5`, `2.`.
+- `^` (`float32_pow`) takes any exponent, so `2 ^ 0.5` is `1.41421` and `4 ^ 2.5` is `32`. A negative base needs an integer exponent and zero a non-negative one; anything else prints `?ERR`.
+- `ln(number)`, `exp(number)` and `sqrt(number)` replace the accumulator with `float32_ln`, `float32_exp` or `float32_sqrt` of the number; `ln()`, `exp()` and `sqrt()` apply the function to the accumulator. The `)` is required. `ln` of zero or a negative, `sqrt` of a negative and an `exp` beyond the range print `?ERR`.
+- Division by zero would give an infinity, which klib does not carry through its arithmetic, so it prints `?ERR`.
 
 ```bash
 bin/kone -b bin/calculator_float32.bin
 ```
 
-Type, e.g., `1.5`, then `*2.0`, then `+0.25`, or `ln(100)`, or `2`, then `^0.5`, then `ln()` for `=0.346574`.
+Type, e.g., `1.5`, then `*2.0`, then `+0.25`, or `ln(100)`, or `2`, then `^0.5`, then `ln()` for `=0.346574`, or `sqrt(2)`.
 
-`float32_read` clobbers every register, so the operator and the accumulator are parked in memory above the klib scratch area:
-
-```
-// Scratch memory, above the 0x8000 - 0x803F klib maps in klib/io/disp.kasm:
-//     0x8040          the operator of the line being read
-//     0x8041 - 0x8044 the accumulator
-//     0x8045          chars of a function name on the display, '(' included
-calculator_float32__operator:
-    LDR 13
-    STM 0x8040      // float32_read clobbers every register, so park it here
-    CLL disp_putc
-    CLL float32_read    // R0 - R3 = operand
-```
+`float32_read` reads the keyboard, so the number is parsed out of the buffer here, the way that routine does it: the digits are folded into an integer of nine digits at most, every digit beyond that and every kept digit behind the point moves a decimal exponent, and `float32_from_int32` and `float32_pow10` turn the two into the value, scaling in chunks of `10^22`.
 
 A zero divisor is detected with the sign bit masked off, so both +0 and -0 count:
 
@@ -214,7 +208,7 @@ A zero divisor is detected with the sign bit masked off, so both +0 and -0 count
 
 ## `pi`
 
-Approximates π the way Archimedes did, by doubling the corner count of a polygon inscribed in the unit circle. Starting from the hexagon (side 1), a side `s` doubles into `s / sqrt(2 + 2 * sqrt(1 - (s/2)^2))`, and half the perimeter is printed after every doubling: ten lines from the 12-gon (`=3.10583`) to the 6144-gon (`=3.14159`). klib has no square root, so the example runs Newton's iteration `x = (x + a/x) / 2` six times from a start of 2.
+Approximates π the way Archimedes did, by doubling the corner count of a polygon inscribed in the unit circle. Starting from the hexagon (side 1), a side `s` doubles into `s / sqrt(2 + 2 * sqrt(1 - (s/2)^2))`, and half the perimeter is printed after every doubling: ten lines from the 12-gon (`=3.10583`) to the 6144-gon (`=3.14159`). The square roots come from klib's `float32_sqrt`.
 
 ```bash
 bin/kone -b bin/pi.bin

@@ -95,7 +95,7 @@ The VM treats all 64 KiB as RAM. The layout below is the convention `klib` and t
 | --- | --- |
 | `0x0000`- | program, assembled flat from 0 |
 | `0x8000`-`0x803F` | klib scratch memory (full map in `klib/io/disp.kasm`, see [[klib]]) |
-| `0x8040`-`0x80FF` | program scratch (klib tests, `pi`, `calculator_float32`) |
+| `0x8040`-`0x80FF` | program scratch (klib tests, `pi`, both calculators) |
 | `0x8100`-`0x899B` | claimed by `examples/basic.kasm` |
 | `0xFFAF` | stack top, grows down |
 | `0xFFB0`-`0xFFFF` | reserved, display-sized block |
