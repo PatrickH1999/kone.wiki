@@ -208,7 +208,13 @@ A zero divisor is detected with the sign bit masked off, so both +0 and -0 count
 
 ## `pi`
 
-Approximates π the way Archimedes did, by doubling the corner count of a polygon inscribed in the unit circle. Starting from the hexagon (side 1), a side `s` doubles into `s / sqrt(2 + 2 * sqrt(1 - (s/2)^2))`, and half the perimeter is printed after every doubling: ten lines from the 12-gon (`=3.10583`) to the 6144-gon (`=3.14159`). The square roots come from klib's `float32_sqrt`.
+Approximates π the way Archimedes did, by doubling the corner count of a polygon inscribed in the unit circle. Starting from the hexagon (side 1), each doubling turns a side `s` into the side `s'` of the polygon with twice as many corners:
+
+```math
+s' = \frac{s}{\sqrt{2 + 2\sqrt{1 - (s/2)^2}}}
+```
+
+Half the perimeter is printed after every doubling: ten lines from the 12-gon (`=3.10583`) to the 6144-gon (`=3.14159`). The square roots come from klib's `float32_sqrt`.
 
 ```bash
 bin/kone -b bin/pi.bin

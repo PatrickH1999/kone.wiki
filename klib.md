@@ -39,7 +39,7 @@ halt:
 | `io/float32_read.kasm` | `io/disp.kasm`, `math/int32.kasm`, `math/float32.kasm` |
 | `io/float32_write.kasm` | `io/disp.kasm`, `math/float32.kasm` |
 | `math/int32_cmp.kasm` | `math/int32_sub.kasm` |
-| `math/float32_*.kasm` | `math/float32_add.kasm` (holds `float32_unpack`/`float32_pack`); `float32_mod` and `float32_sqrt` need the whole group |
+| `math/float32_*.kasm` | `math/float32_add.kasm` (holds `float32_unpack`/`float32_pack`); `float32_mod` needs the whole group; `float32_sqrt` calls `float32_div.kasm`, `float32_add.kasm` and `float32_cmp.kasm` |
 | `str/str_eq.kasm` | `mem/mem_peek.kasm` |
 
 ## Calling convention
