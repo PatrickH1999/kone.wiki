@@ -270,7 +270,7 @@ From `klib/io/disp.kasm`:
 
 | Address | Owner | Contents |
 | --- | --- | --- |
-| `0x8000` | `disp_putc` | display column (0-19) |
+| `0x8000` | `disp_putc` | display column (0 to `DISP_NCOLS` - 1) |
 | `0x8001`-`0x8004` | `int32_puts` | remaining magnitude |
 | `0x8005`-`0x8008` | `int32_puts` | remaining magnitude / 10 |
 | `0x8009` | `int32_puts` | 1 if negative |
@@ -280,7 +280,7 @@ From `klib/io/disp.kasm`:
 | `0x8010` | `float32_pow10` | bits of n left |
 | `0x8011`-`0x8016` | `float32_digits` | value, decimal exponent, powers left |
 | `0x8017`-`0x8021` | `float32_write` | six digits, layout state |
-| `0x8022` | `disp_putc` | display row (0-3) |
+| `0x8022` | `disp_putc` | display row (0 to `DISP_NROWS` - 1) |
 | `0x8023`-`0x802C` | `float32_read` | mantissa, exponent, state, terminator |
 | `0x8030`-`0x8033` | `mem_peek` | patched `LDM` + `RET` |
 | `0x8034`-`0x8037` | `mem_poke` | patched `STM` + `RET` |

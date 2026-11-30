@@ -25,8 +25,8 @@
 | `make test-kone` | C unit tests of the VM (`tests/test_<module>.c`) |
 | `make test-kasm` | C unit test of the assembler (`tests/kasm/test_kasm.c`) |
 | `make test-klib` | the klib tests: kasm programs in `tests/klib/`, run on the VM |
-| `make debug` | `clean`, then build with `-g -O0 -DDEBUG` |
-| `make clean` | delete `bin/`, `obj/`, the generated Logisim circuits **and the installed `$(PREFIX)/bin/kone` and `kasm`** |
+| `make debug` | delete `bin/` and `obj/`, then build with `-g -O0 -DDEBUG` |
+| `make clean` | delete everything the build generates -- `bin/`, `obj/`, the Logisim circuits, the KiCad boards (routing included) and ROM images, the Python and ruff caches -- **and the installed `$(PREFIX)/bin/kone` and `kasm`** |
 | `make format` | `clang-format` over the C sources, `ruff format` (or `black`) over the Python |
 | `make check` | `format`, then `all` |
 | `make hooks` | install the pre-commit hook that runs `make format` |
@@ -34,7 +34,7 @@
 | `make kicad_<target>` | forwarded to `kicad/Makefile` |
 
 Notes:
-- `make debug` depends on `clean`, so it also uninstalls `kone` and `kasm` from `$(PREFIX)/bin`.
+- `DISP_NCOLS` and `DISP_NROWS` in the `Makefile` set the display grid, for the VM (`-D` to the compiler) and for klib (`-D` to kasm, see [[Assembler]]). They default to 40x24; the hardware is 20x4. Override them per run (`make DISP_NCOLS=20 DISP_NROWS=4`), but `make clean-build` first: nothing tracks the values, so a stale `obj/` or `bin/` keeps the old grid.
 - kasm emits no dependency files, so any change in `klib/` rebuilds every example.
 - New C tests (`tests/test_<module>.c`), examples (`examples/*.kasm`) and klib tests (`tests/klib/test_<name>.kasm`) are picked up by wildcard; no Makefile edit is needed.
 
@@ -81,7 +81,7 @@ bin/kone -b bin/hello.bin
 
 | Level | Output |
 | --- | --- |
-| `0` | the 20x4 display only |
+| `0` | the display only |
 | `1` | + cycle counter and program counter, `[ cycle : PC ]` |
 | `2` | + the instruction just decoded and executed |
 | `3` | + full CPU state: `R0`-`R21`, stack pointer, `I`, `A`, flags, instruction register, program counter |
@@ -90,7 +90,7 @@ The level can be stacked (`-vvv`), used bare to raise it by one (`-v`, `--verbos
 
 `-l` at `-v3` writes a few hundred MB per second; redirect it to a file with room to spare.
 
-The keyboard reads stdin, so input can be piped in. It is read at 20 chars/s, and chars that arrive while the program is not polling are lost (see [[Devices]]):
+The keyboard reads stdin, so input can be piped in. It is read at 20 chars/s at most, and only as fast as the program acknowledges them; the rest wait in the terminal (see [[Devices]]):
 
 ```bash
 ( cat program.bas; sleep 15 ) | bin/kone -b bin/basic.bin
@@ -99,9 +99,11 @@ The keyboard reads stdin, so input can be piped in. It is read at 20 chars/s, an
 ## Assembling a program
 
 ```bash
-bin/kasm -i examples/hello.kasm -o bin/hello.bin
+bin/kasm -D DISP_NCOLS=40 -D DISP_NROWS=24 -i examples/hello.kasm -o bin/hello.bin
 bin/kone -b bin/hello.bin
 ```
+
+The two `-D` have to match the grid `bin/kone` was built with.
 
 | Option | Description |
 | --- | --- |

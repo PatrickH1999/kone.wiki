@@ -3,13 +3,14 @@
 `kasm` translates a `.kasm` source file into the flat binary that `kone` boots. It is a two-pass assembler: pass 1 assigns an address to every label, pass 2 emits the machine code, so forward references work. Sources are in `src/kasm/`. For the instructions themselves see [[Instruction-Set]]; for building and flags see [[Building]].
 
 ```bash
-bin/kasm -i examples/hello.kasm -o bin/hello.bin
+bin/kasm -D DISP_NCOLS=40 -D DISP_NROWS=24 -i examples/hello.kasm -o bin/hello.bin
 ```
 
 | Option | Description |
 | --- | --- |
 | `-i FILE`, `--input FILE` | input assembly source (required) |
 | `-o FILE`, `--output FILE` | output binary (required) |
+| `-D NAME=VALUE`, `--define NAME=VALUE` | a constant, see [Constants](#constants); repeatable |
 | `-h`, `--help` | print help and exit |
 
 ## Output
@@ -36,7 +37,7 @@ bin/kasm -i examples/hello.kasm -o bin/hello.bin
 - Any token ending in `:` is a label definition, e.g. `loop:`. The name is everything before the colon and is case-sensitive.
 - A label takes the address of the next instruction. Several labels may precede an instruction, on its own line or the same line: `loop: LDI 1` is valid.
 - A label is referenced by its bare name as the operand of a control-flow instruction: `JMP loop`.
-- An operand is parsed as a number first and as a label only if that fails, so a label spelled like a number can never be referenced.
+- An operand is parsed as a number first, then as a constant, then as a label, so a label spelled like a number can never be referenced. A label with the name of a constant is an error.
 - klib convention: entry label `routine`, internal labels `routine__sub` (double underscore).
 
 ## Numeric literals
@@ -56,10 +57,16 @@ Operands are unsigned and range-checked per operand class:
 | immediate | `LDI` | 0 - 255 (`0xFF`) |
 | memory | `LDM`, `STM`, `JMP`, `JC0`, `JC1`, `JA0`, `JA1`, `CLL` | 0 - 65535 (`0xFFFF`) |
 
+## Constants
+
+`-D NAME=VALUE` defines a constant on the command line; there is no directive for it. A constant stands in for a numeric literal in any operand, `LDI`, `XOR` and `LDM` included, and is range-checked per operand class like the literal it replaces. `NAME` may not read as a number, may be given only once, and `VALUE` takes any literal format up to `0xFFFF`.
+
+klib's display helpers take the grid this way: anything that includes `klib/io/disp.kasm` needs `-D DISP_NCOLS=<columns> -D DISP_NROWS=<rows>`, matching the display it runs on (20 and 4 for the hardware). `make` passes its own `DISP_NCOLS` and `DISP_NROWS`, see [[Building]].
+
 ## Comments
 
 - `//` starts a comment that runs to the end of the line.
-- `//` must begin its own whitespace-separated token: `LDI 1 // one` is valid, `LDI 1//one` is an error (`operand '1//one' is neither a valid integer nor a known label`).
+- `//` must begin its own whitespace-separated token: `LDI 1 // one` is valid, `LDI 1//one` is an error (`operand '1//one' is neither a valid integer, a -D constant nor a known label`).
 - There are no block comments, and `;` is not a comment character.
 
 ## `.include`
@@ -80,7 +87,7 @@ The assembler is deliberately minimal.
 | Limitation | Consequence / workaround |
 | --- | --- |
 | no `.org` | code is always placed flat from address 0; scratch memory is addressed by hand with `LDM`/`STM` |
-| no `.equ` | every operand is a literal or a label; constants are spelled out, e.g. `LDI 246 // 256 - 10` |
+| no `.equ` | an operand is a literal, a `-D` constant or a label; a constant inside the source is spelled out, e.g. `LDI 246 // 256 - 10` |
 | no expressions, no negative literals | write `256 - n` as its computed value |
 | labels only in control-flow instructions | `JMP`, `JC0`, `JC1`, `JA0`, `JA1`, `CLL` accept labels; `LDM x` is an error (`LDM does not accept a label operand`) |
 | no include guards | only circular includes are caught; a file included twice is assembled twice, takes up memory twice, and every label silently resolves to the second copy. Include either a klib class file or the files under it, never both |
@@ -118,7 +125,7 @@ halt:
 ```
 
 ```bash
-bin/kasm -i examples/digits.kasm -o bin/digits.bin
+bin/kasm -D DISP_NCOLS=40 -D DISP_NROWS=24 -i examples/digits.kasm -o bin/digits.bin
 bin/kone -b bin/digits.bin
 ```
 

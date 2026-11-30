@@ -18,6 +18,7 @@ bin/kone -b bin/<name>.bin
 | [`calculator_float32`](#calculator_float32) | parsing a float, single precision arithmetic, `^`, `ln`, `exp`, `sqrt` | `io/disp`, `math/int32`, `math/float32`, `io/float32_write`, `mem/mem_peek`, `mem/mem_poke` |
 | [`pi`](#pi) | floating point algorithm, scratch memory | `math/float32`, `io/disp`, `io/float32_write` |
 | [`basic`](#basic) | a full interpreter | `io/disp`, `math`, `io/int32_write`, `io/float32_write`, `io/float32_read`, `mem`, `str` |
+| [`python`](#python) | a compiler to bytecode and the machine that runs it | `io/disp`, `math`, `io/float32_write`, `io/float32_read`, `mem`, `str` |
 
 ## `hello`
 
@@ -268,3 +269,32 @@ basic__slot_get:
     CLL mem_peek    // A = M[R13:R12]
     RET
 ```
+
+## `python`
+
+A Python REPL with the keyboard as terminal and the display as screen: float variables, `if`/`while`/`for`, and functions with recursion. It has its own page: [[Python]].
+
+```bash
+bin/kone -b bin/python.bin
+```
+
+kasm cannot emit data, so a keyword is stored as a run of `LDI` instructions behind a call, and `py__is` reads it through its own return address. `CLL` pushes that address low byte first, so the first `POP` gives the high byte:
+
+```
+py__is:
+    POP
+    STM 0x8232      // the return address, high byte first
+    POP
+    STM 0x8233
+    ...             // compare the word with the operand of every LDI
+                    // up to the first other opcode, then return there
+
+    CLL py__is
+    LDI 119         // 'w'
+    LDI 104         // 'h'
+    LDI 105         // 'i'
+    LDI 108         // 'l'
+    LDI 101         // 'e'
+    JA1 py__lex__word__done
+```
+

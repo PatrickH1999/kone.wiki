@@ -67,7 +67,7 @@ There is no subtract and no compare instruction. Both are done by adding the two
 
 ## Stack
 
-The stack pointer (`R22`/`R23`) is initialized to `0xFFAF`, i.e. `65536 - 20 * 4 - 1`: the top 80 bytes of memory (`0xFFB0`-`0xFFFF`) are reserved for a block the size of the 20x4 display. The stack grows **down**:
+The stack pointer (`R22`/`R23`) is initialized to `65536 - DISP_NCOLS * DISP_NROWS - 1`, `0xFC3F` for the default 40x24 grid and `0xFFAF` for the hardware's 20x4: the top of memory is reserved for a block the size of the display grid. The stack grows **down**:
 
 | Instruction | Effect |
 | --- | --- |
@@ -97,8 +97,9 @@ The VM treats all 64 KiB as RAM. The layout below is the convention `klib` and t
 | `0x8000`-`0x803F` | klib scratch memory (full map in `klib/io/disp.kasm`, see [[klib]]) |
 | `0x8040`-`0x80FF` | program scratch (klib tests, `pi`, both calculators) |
 | `0x8100`-`0x899B` | claimed by `examples/basic.kasm` |
-| `0xFFAF` | stack top, grows down |
-| `0xFFB0`-`0xFFFF` | reserved, display-sized block |
+| `0x8100`-`0xEFFF` | claimed by `examples/python.kasm` (see [[Python]]) |
+| `0xFC3F` (20x4: `0xFFAF`) | stack top, grows down |
+| `0xFC40`-`0xFFFF` (20x4: `0xFFB0`-`0xFFFF`) | reserved, display-sized block |
 
 In the Logisim circuit (`logisim/`) memory is ROM below `0x8000` and RAM above it, so a write below `0x8000` is dropped there while the VM honours it. Nothing in `klib` or `examples/` writes below `0x8000`.
 
@@ -194,6 +195,6 @@ Timing and control is the control word: seven 256 byte ROMs, all addressed by `Â
 
 ### Clock and reset
 
-`CLK` goes to every clocked block, through one Schmitt buffer per board: each latch loads on it, so one clock is one microstep. It comes from a 1 MHz can oscillator, or from a header for single stepping. `NRES` comes from a power-on RC. While `NRES` is low the next address is forced to 0, the first step of `BOOT`, which then does what `cpu_reset()` does: every register and the RAM to 0, `SP` to `0xFFAF` (see [Stack](#stack)), then the fetch. A latch or an SRAM powers up at random, so `BOOT` writes all of it, some 99,000 clocks. The ROM half of memory is where the circuits differ from the VM.
+`CLK` goes to every clocked block, through one Schmitt buffer per board: each latch loads on it, so one clock is one microstep. It comes from a 1 MHz can oscillator, or from a header for single stepping. `NRES` comes from a power-on RC. While `NRES` is low the next address is forced to 0, the first step of `BOOT`, which then does what `cpu_reset()` does: every register and the RAM to 0, `SP` to `0xFFAF`, the value for its 20x4 display (see [Stack](#stack)), then the fetch. A latch or an SRAM powers up at random, so `BOOT` writes all of it, some 99,000 clocks. The ROM half of memory is where the circuits differ from the VM.
 
 The generators are [`logisim/python/build_kone.py`](https://github.com/PatrickH1999/kone/blob/release/logisim/python/build_kone.py) and [`kone_microcode.py`](https://github.com/PatrickH1999/kone/blob/release/logisim/python/kone_microcode.py); [`logisim/README.md`](https://github.com/PatrickH1999/kone/blob/release/logisim/README.md) describes the circuits and [`kicad/README.md`](https://github.com/PatrickH1999/kone/blob/release/kicad/README.md) the boards, the bridge and its pin map.

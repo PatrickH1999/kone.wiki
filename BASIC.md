@@ -3,8 +3,8 @@
 `examples/basic.kasm` is a BASIC interpreter in the style of the classic home computer BASICs, written in kasm on top of [[klib]]. The keyboard is its terminal and the 20x4 display its screen (see [[Devices]]).
 
 ```bash
-make
-bin/kone -b bin/basic.bin
+make install
+kone -b bin/basic.bin
 ```
 
 It prints `READY.` and a `>` prompt and takes one line at a time:
